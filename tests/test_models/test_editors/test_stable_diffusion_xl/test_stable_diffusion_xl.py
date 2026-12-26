@@ -1,5 +1,7 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 import platform
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 import torch
@@ -7,6 +9,7 @@ from mmengine import MODELS, Config
 from mmengine.optim import OptimWrapper
 from torch.optim import SGD
 
+from mmagic.models.editors.stable_diffusion_xl import StableDiffusionXL
 from mmagic.structures import DataSample
 from mmagic.utils import register_all_modules
 
@@ -41,6 +44,22 @@ model = dict(
         from_pretrained=stable_diffusion_xl_tiny_url,
         subfolder='scheduler'),
     val_prompts=['a dog', 'a dog'])
+
+
+@pytest.mark.parametrize('wrapped', [False, True])
+@pytest.mark.parametrize('factor', [0.13025, 0.18215])
+def test_decode_latents_scaling_factor(wrapped, factor):
+    latents = torch.tensor([[[[1., -2.]]]])
+    vae = SimpleNamespace(
+        config=SimpleNamespace(scaling_factor=factor),
+        decode=Mock(return_value=dict(sample=latents.half())))
+    model = SimpleNamespace(
+        vae=SimpleNamespace(module=vae) if wrapped else vae)
+
+    image = StableDiffusionXL.decode_latents(model, latents * factor)
+
+    assert torch.allclose(vae.decode.call_args[0][0], latents)
+    assert image.dtype == torch.float32
 
 
 @pytest.mark.skipif(
