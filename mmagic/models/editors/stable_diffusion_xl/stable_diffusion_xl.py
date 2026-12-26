@@ -742,11 +742,9 @@ class StableDiffusionXL(BaseModel):
         Returns:
             image (torch.Tensor): image result.
         """
-        latents = 1 / 0.18215 * latents
-        if hasattr(self.vae, 'module'):
-            image = self.vae.module.decode(latents)['sample']
-        else:
-            image = self.vae.decode(latents)['sample']
+        vae = self.vae.module if hasattr(self.vae, 'module') else self.vae
+        latents = latents / vae.config.scaling_factor
+        image = vae.decode(latents)['sample']
         # we always cast to float32 as this does not cause
         # significant overhead and is compatible with bfloa16
         return image.float()
